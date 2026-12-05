@@ -1,7 +1,7 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
 const { handle } = require("./api/shelf");
-test("sessions share progress, reject stale writes and keep stars independent", async () => {
+test("anonymous devices share progress, reject stale writes and keep stars independent", async () => {
   const password = "sample test password";
   let state = {
     auth: {
@@ -48,8 +48,8 @@ test("sessions share progress, reject stale writes and keep stars independent", 
     );
     return res;
   }
-  const a = (await call({ password })).cookie,
-    b = (await call({ password })).cookie;
+  const a = undefined,
+    b = undefined;
   const book = { id: "a".repeat(36), title: "test" },
     chapter = { id: "b".repeat(36) };
   await call({ updates: [{ book, chapter, page: 14, at: 300 }] }, a);
@@ -65,6 +65,20 @@ test("sessions share progress, reject stale writes and keep stars independent", 
   const row = (await call(null, a)).data.items[0];
   assert.equal(row.page, 14);
   assert.equal(row.favorite, true);
-  assert.deepEqual((await call(null, "fake")).data, { locked: true });
-  assert.equal((await call({ password: "wrong" })).code, 401);
+  assert.equal((await call()).data.auth, undefined);
+  assert.equal((await call({ password: "wrong" })).code, 400);
+  assert.equal(
+    (
+      await call({
+        updates: [
+          {
+            book: { ...book, cover: "https://example.org" },
+            favorite: true,
+            at: 400,
+          },
+        ],
+      })
+    ).code,
+    400,
+  );
 });
