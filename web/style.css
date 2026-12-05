@@ -1,0 +1,271 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #141419;
+  color: #faf7f2;
+  font: 16px system-ui;
+  color-scheme: dark;
+}
+main {
+  max-width: 1200px;
+  margin: auto;
+  padding: 0 5vw 4rem;
+}
+header,
+nav,
+form,
+article,
+.row,
+aside,
+.rail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header,
+.row,
+aside {
+  justify-content: space-between;
+}
+header {
+  padding: 24px 0;
+  border-bottom: 1px solid #36363f;
+  letter-spacing: 0.1em;
+}
+b,
+.accent {
+  background: #c2f27b;
+  color: #171922;
+}
+b {
+  padding: 6px 8px;
+  border-radius: 9px;
+  font-size: 21px;
+}
+a,
+span,
+section small,
+.bookmark small {
+  color: #c2f27b;
+}
+a {
+  font-size: 14px;
+}
+section {
+  margin-top: 28px;
+  background:
+    radial-gradient(#ffffff18 1px, transparent 1px) 0 0/8px 8px,
+    linear-gradient(105deg, #252235, #48376c);
+  padding: clamp(24px, 4vw, 48px);
+  border-radius: 20px;
+  position: relative;
+  overflow: hidden;
+}
+section:before {
+  content: "漫";
+  position: absolute;
+  right: 1%;
+  top: -20%;
+  font: bold 260px serif;
+  color: #ffffff12;
+  transform: rotate(-10deg);
+  pointer-events: none;
+}
+section > * {
+  position: relative;
+}
+section small {
+  letter-spacing: 0.2em;
+  font-weight: 700;
+}
+h1 {
+  font-size: clamp(28px, 5vw, 58px);
+  letter-spacing: -0.045em;
+  line-height: 1.09;
+  margin: 14px 0 24px;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+form {
+  max-width: 570px;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: #272730;
+  border: none;
+  padding: 12px 17px;
+  min-height: 46px;
+  border-radius: 12px;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:hover {
+  filter: brightness(1.16);
+}
+input {
+  flex: 1;
+  min-width: 0;
+  background: #15151cdf;
+}
+nav {
+  margin: 28px 0 20px;
+  flex-wrap: wrap;
+}
+nav > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+.on {
+  background: #c2f27b20;
+  color: #c2f27b;
+}
+small,
+p {
+  color: #bcbac9;
+  line-height: 1.55;
+  font-weight: 400;
+}
+small {
+  display: block;
+}
+header small {
+  display: inline;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(155px, 40%), 1fr));
+  gap: 28px 16px;
+}
+.card,
+.bookmark,
+.row {
+  text-align: left;
+  min-width: 0;
+}
+.card {
+  background: none;
+  padding: 0;
+  align-self: start;
+}
+.cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #302d41;
+  aspect-ratio: 2/3;
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: 50px;
+  color: #9485bc;
+  margin-bottom: 10px;
+}
+.cover img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card strong,
+.bookmark strong,
+aside div {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rail {
+  overflow: auto;
+}
+.bookmark {
+  flex: 0 0 230px;
+}
+.row {
+  width: 100%;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+article {
+  align-items: start;
+  gap: 4vw;
+}
+article img {
+  width: 23%;
+  max-width: 220px;
+  border-radius: 12px;
+}
+article div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+article h1 {
+  font-size: clamp(23px, 4vw, 42px);
+}
+footer {
+  text-align: center;
+  padding: 40px 12px 100px;
+}
+footer button {
+  margin: 5px;
+}
+.reader {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: #08080b;
+  overscroll-behavior: contain;
+}
+figure {
+  margin: auto;
+  max-width: 1050px;
+  text-align: center;
+}
+figure img:not([hidden]) {
+  display: block;
+  width: 100%;
+}
+figure img:not(.loaded) {
+  aspect-ratio: 2/3;
+  background: #202029;
+}
+figure div {
+  padding: 100px 15px;
+}
+aside,
+.hint,
+.overlay {
+  position: fixed;
+  background: #17171eef;
+  text-align: center;
+}
+aside {
+  inset: 0 0 auto;
+  padding: 10px;
+  gap: 6px;
+}
+aside button {
+  white-space: nowrap;
+  padding: 10px;
+}
+.hint {
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  font-size: 13px;
+  border-radius: 20px;
+  padding: 9px 16px;
+  pointer-events: none;
+}
+.overlay {
+  inset: 35% 5% auto;
+  padding: 26px;
+}
