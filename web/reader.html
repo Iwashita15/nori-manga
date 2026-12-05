@@ -1,48 +1,14 @@
 @if (!ready) {
   <main class="gate">
     <header>
-      <strong><b>の</b> NORI</strong><small>ESTANTE PRIVADA</small>
+      <strong><b>の</b> NORI</strong>
     </header>
-    <section>
-      <h1>
-        {{ setup ? "Ative sua estante" : "Entre na sua estante" }}<span>.</span>
-      </h1>
-      <p>
-        {{
-          setup
-            ? "Use o código de ativação uma vez e escolha uma senha."
-            : "Use a mesma senha em todos os seus aparelhos."
-        }}
-      </p>
-      <form (submit)="$event.preventDefault(); connect(pass.value, key.value)">
-        <input
-          #key
-          type="password"
-          [hidden]="!setup"
-          [required]="setup"
-          placeholder="Código de ativação"
-          aria-label="Código de ativação"
-          autocomplete="off"
-        />
-        <input
-          #pass
-          required
-          minlength="12"
-          maxlength="200"
-          type="password"
-          [attr.autocomplete]="setup ? 'new-password' : 'current-password'"
-          placeholder="Senha (mínimo 12 caracteres)"
-          aria-label="Senha"
-        />
-        <button class="accent" [disabled]="checking">
-          {{ checking ? "Conectando…" : setup ? "Ativar" : "Entrar" }}
-        </button>
-      </form>
-      @if (problem) {
-        <p role="alert">{{ problem }}</p>
-        <button (click)="connect()">Reconectar</button>
-      }
-    </section>
+    @if (problem) {
+      <p role="alert">{{ problem }}</p>
+      <button (click)="connect()">Reconectar</button>
+    } @else {
+      <p role="status">Carregando estante…</p>
+    }
   </main>
 } @else {
   @if (problem) {
@@ -64,12 +30,34 @@
                 : checking
                   ? "Atualizando…"
                   : "↻ Sincronizado"
-          }}</button
-        ><button (click)="logout()" [disabled]="pending.size > 0 || checking">
-          Sair
-        </button>
+          }}</button><small>Estante compartilhada</small>
       </div>
       @if (!book) {
+        @if (marks.length && !q) {
+          <h2>Continue lendo</h2>
+          <div class="rail">
+            @for (m of marks; track m.book.id) {
+              <button class="bookmark" (click)="open(m.book, m)">
+                <strong>{{ m.book.title }}</strong><small
+                  >{{ label(m.chapter) }} · Página {{ m.page + 1 }} →</small
+                >
+              </button>
+            }
+          </div>
+        }
+        @if (favorites.length && !only && !q) {
+          <h2>♥ Favoritos</h2>
+          <div class="rail">
+            @for (f of favorites; track f.id) {
+              <button class="bookmark shelfBook" (click)="open(f)">
+                @if (f.cover) {
+                  <img loading="lazy" [src]="f.cover" alt="" />
+                }
+                <strong>{{ f.title }}</strong>
+              </button>
+            }
+          </div>
+        }
         <section>
           <small>CATÁLOGO • PT-BR</small>
           <h1>Explore os mangás<span>.</span></h1>
@@ -83,18 +71,6 @@
             /><button class="accent">Buscar</button>
           </form>
         </section>
-        @if (marks.length && !q) {
-          <h2>Continue lendo</h2>
-          <div class="rail">
-            @for (m of marks; track m.book.id) {
-              <button class="bookmark" (click)="open(m.book, m)">
-                <strong>{{ m.book.title }}</strong><small
-                  >{{ label(m.chapter) }} · Página {{ m.page + 1 }} →</small
-                >
-              </button>
-            }
-          </div>
-        }
         <nav>
           <button
             [class.on]="!only && !q && sort === 'popular'"
@@ -124,8 +100,10 @@
                 [attr.aria-label]="'Favorito · ' + b.title"
                 (click)="star(b)"
               >
-                {{ starred(b) ? "♥" : "♡" }}</button
-              ><button class="card" (click)="open(b)">
+                {{ starred(b) ? "♥" : "♡" }}</button><button
+                class="card"
+                (click)="open(b)"
+              >
                 <div class="cover">
                   の
                   @if (b.cover) {

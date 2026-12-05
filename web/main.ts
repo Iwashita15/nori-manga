@@ -47,7 +47,7 @@ class Reader {
   favorites: Book[] = [];
   only = false;
   ready = false;
-  setup = false;
+
   checking = false;
   problem = "";
   pending = new Map<string, any>();
@@ -68,12 +68,7 @@ class Reader {
           }
         : { cache: "no-store", signal: AbortSignal.timeout(18000) },
     );
-    if (!r.ok)
-      throw Error(
-        r.status === 401
-          ? "Confira a senha ou o código. Se a sessão expirou, entre novamente."
-          : "Falha na sincronização. Tente novamente.",
-      );
+    if (!r.ok) throw Error("Falha na sincronização. Tente novamente.");
     return r.json();
   }
   apply(data: any) {
@@ -86,7 +81,7 @@ class Reader {
       .sort((a: any, b: any) => b.starTime - a.starTime)
       .map((x: any) => x.book);
   }
-  async connect(password?: string, code?: string) {
+  async connect() {
     if (this.checking || this.sending) return;
     if (this.ready && this.pending.size) {
       this.flush();
@@ -95,14 +90,9 @@ class Reader {
     this.checking = true;
     this.problem = "";
     try {
-      const data = await this.request(
-        password ? { password, code } : undefined,
-      );
-      this.setup = !!data.setup;
-      if (!data.items) {
-        this.ready = false;
-        return;
-      }
+      const data = await this.request();
+      if (!Array.isArray(data.items))
+        throw Error("Recarregue a página para atualizar a estante.");
       if (!this.pending.size) this.apply(data);
       if (!this.ready) {
         this.ready = true;
@@ -121,16 +111,6 @@ class Reader {
     } finally {
       this.checking = false;
       if (this.pending.size && this.ready) this.flush();
-      this.cd.markForCheck();
-    }
-  }
-  async logout() {
-    if (!confirm("Sair da estante neste aparelho?")) return;
-    try {
-      await this.request({ logout: true });
-      location.reload();
-    } catch {
-      this.problem = "Não foi possível sair.";
       this.cd.markForCheck();
     }
   }
@@ -171,7 +151,6 @@ class Reader {
       }
     } catch (e) {
       this.problem = (e as Error).message;
-      if (this.problem.startsWith("Confira")) this.ready = false;
     } finally {
       this.sending = false;
       if (!this.problem && this.pending.size) this.flush();
@@ -197,7 +176,7 @@ class Reader {
     this.connect();
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) this.flush();
-      else if (this.ready) this.connect();
+      else this.connect();
     });
     window.ononline = () => this.connect();
     window.onpagehide = () => this.flush();

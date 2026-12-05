@@ -317,3 +317,18 @@ aside button {
   background: #832c36;
   z-index: 5;
 }
+.shelfBook {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+}
+.shelfBook img {
+  width: 53px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.shelfBook strong {
+  min-width: 0;
+}
