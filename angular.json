@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "cli": { "analytics": false },
+  "projects": {
+    "reader": {
+      "projectType": "application",
+      "root": "web",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "web/main.ts",
+            "index": "web/index.html",
+            "styles": ["web/style.css"],
+            "outputPath": "dist",
+            "tsConfig": "tsconfig.json"
+          }
+        }
+      }
+    }
+  }
+}

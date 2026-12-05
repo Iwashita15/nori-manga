@@ -1,0 +1,20 @@
+{
+  "private": true,
+  "name": "nori-manga",
+  "scripts": {
+    "build": "ng build --progress=false --output-hashing=all"
+  },
+  "dependencies": {
+    "@angular/core": "20.3.34",
+    "@angular/common": "20.3.34",
+    "@angular/platform-browser": "20.3.34",
+    "@angular/compiler": "20.3.34",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@angular/build": "20.3.40",
+    "@angular/cli": "20.3.40",
+    "@angular/compiler-cli": "20.3.34",
+    "typescript": "5.9.3"
+  }
+}
