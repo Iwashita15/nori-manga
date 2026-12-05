@@ -59,7 +59,7 @@ module.exports = async (req, res) => {
             }[a.status],
             description: a.description["pt-br"]?.slice(0, 650),
             cover: f
-              ? "https://uploads.mangadex.org/covers/" +
+              ? "/api/cover?key=" +
                 m.id +
                 "/" +
                 encodeURIComponent(f) +
