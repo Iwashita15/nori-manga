@@ -1,201 +1,293 @@
-@if (!chapter) {
-  <main>
+@if (!ready) {
+  <main class="gate">
     <header>
-      <strong><b>の</b> NORI <small>/ MANGÁS</small></strong
-      ><a href="https://mangadex.org" target="_blank">MangaDex ↗</a>
+      <strong><b>の</b> NORI</strong><small>ESTANTE PRIVADA</small>
     </header>
-    @if (!book) {
-      <section>
-        <small>CATÁLOGO • PT-BR</small>
-        <h1>Explore os mangás<span>.</span></h1>
-        <form (submit)="$event.preventDefault(); search(term.value)">
-          <input
-            type="search"
-            #term
-            [value]="q"
-            placeholder="Busque pelo título do mangá"
-            aria-label="Título"
-          /><button class="accent">Buscar</button>
-        </form>
-      </section>
-      @if (marks.length && !q) {
-        <h2>Continue lendo</h2>
-        <div class="rail">
-          @for (m of marks; track m.book.id) {
-            <button class="bookmark" (click)="open(m.book, m)">
-              <strong>{{ m.book.title }}</strong
-              ><small>{{ label(m.chapter) }} · Página {{ m.page + 1 }} →</small>
-            </button>
-          }
-        </div>
-      }
-      <nav>
-        <button
-          [class.on]="!q && sort === 'popular'"
-          (click)="term.value = ''; search('', 'popular')"
-        >
-          Populares
-        </button>
-        <button
-          [class.on]="!q && sort === 'recent'"
-          (click)="term.value = ''; search('', 'recent')"
-        >
-          Atualizados</button
-        ><small>PT-BR</small>
-      </nav>
-      @if (q) {
-        <h2>Resultados para “{{ q }}”</h2>
-      }
-      <div class="grid">
-        @for (b of books; track $index) {
-          <button class="card" (click)="open(b)">
-            <div class="cover">
-              の
-              @if (b.cover) {
-                <img
-                  #pic
-                  loading="lazy"
-                  [src]="b.cover"
-                  alt=""
-                  (error)="pic.hidden = true"
-                />
-              }
-            </div>
-            <strong>{{ b.title }}</strong
-            ><small>{{ b.year }} · {{ b.status }}</small>
-          </button>
-        }
-      </div>
-      @if (!busy && !error) {
-        @if (books.length < total) {
-          <footer>
-            <button (click)="search(q, sort, true)">Ver mais mangás ↓</button>
-          </footer>
-        } @else if (!books.length) {
-          <p>Nenhum título encontrado. Tente o nome original.</p>
-        }
-      }
-    } @else {
-      <nav><button (click)="back()">← Catálogo</button></nav>
-      <article>
-        @if (book.cover) {
-          <img
-            #poster
-            [src]="book.cover"
-            alt=""
-            (error)="poster.hidden = true"
-          />
-        }
-        <div>
-          <small>{{ book.year }} • {{ book.status }}</small>
-          <h1>{{ book.title }}</h1>
-          <p>{{ book.description }}</p>
-          @if (!busy && !error && chapters.length) {
-            <button class="accent" (click)="read(resume || chapters[0])">
-              {{ resume ? "Continuar" : "Começar" }} ·
-              {{ label(resume || chapters[0]) }}
-              {{ !resume && chapters[0].external ? "↗" : "" }}
-            </button>
-          }
-        </div>
-      </article>
-      <nav>
-        <h2>Capítulos · PT-BR</h2>
-        <button (click)="reverse = !reverse">
-          {{ reverse ? "↓ Decrescente" : "↑ Crescente" }}
-        </button>
-      </nav>
+    <section>
+      <h1>
+        {{ setup ? "Ative sua estante" : "Entre na sua estante" }}<span>.</span>
+      </h1>
       <p>
-        A numeração segue o MangaDex e pode ter lacunas. ↗ indica leitura
-        externa.
+        {{
+          setup
+            ? "Use o código de ativação uma vez e escolha uma senha."
+            : "Use a mesma senha em todos os seus aparelhos."
+        }}
       </p>
-      @if (!busy && !error) {
-        @for (c of ordered; track c.id) {
-          <button class="row" [id]="c.id" (click)="read(c)">
-            <div>
-              <strong>{{ label(c) }} {{ c.num ? c.title : "" }}</strong
-              ><small
-                >{{ c.vol ? "Vol. " + c.vol + " · " : "" }}{{ c.group }}</small
-              >
-            </div>
-            <span
-              >{{ mark?.chapter?.id === c.id ? "● " : ""
-              }}{{ c.external ? "↗" : "→" }}</span
-            >
-          </button>
-        } @empty {
-          <p>Sem capítulos disponíveis em PT-BR.</p>
-        }
+      <form (submit)="$event.preventDefault(); connect(pass.value, key.value)">
+        <input
+          #key
+          type="password"
+          [hidden]="!setup"
+          [required]="setup"
+          placeholder="Código de ativação"
+          aria-label="Código de ativação"
+          autocomplete="off"
+        />
+        <input
+          #pass
+          required
+          minlength="12"
+          maxlength="200"
+          type="password"
+          [attr.autocomplete]="setup ? 'new-password' : 'current-password'"
+          placeholder="Senha (mínimo 12 caracteres)"
+          aria-label="Senha"
+        />
+        <button class="accent" [disabled]="checking">
+          {{ checking ? "Conectando…" : setup ? "Ativar" : "Entrar" }}
+        </button>
+      </form>
+      @if (problem) {
+        <p role="alert">{{ problem }}</p>
+        <button (click)="connect()">Reconectar</button>
       }
-    }
+    </section>
   </main>
 } @else {
-  <div class="reader" #reader (scroll)="record(reader)">
-    @for (url of pages; track url; let i = $index) {
-      <figure [id]="'p' + i">
-        <img
-          #sheet
-          [src]="url"
-          [attr.loading]="i === page ? 'eager' : 'lazy'"
-          [alt]="'Página ' + (i + 1)"
-          (click)="hidden = !hidden"
-          (load)="sheet.classList.add('loaded')"
-          (error)="sheet.hidden = true; failed.hidden = false"
-        />
-        <div #failed hidden>
-          <p>Página {{ i + 1 }} indisponível</p>
-          <button (click)="page = i; save(); read(chapter)">
-            Recarregar capítulo
+  @if (problem) {
+    <button class="syncError" (click)="connect()">{{ problem }} ↻</button>
+  }
+  @if (!chapter) {
+    <main>
+      <header>
+        <strong><b>の</b> NORI <small>/ MANGÁS</small></strong
+        ><a href="https://mangadex.org" target="_blank">MangaDex ↗</a>
+      </header>
+      <div class="sync">
+        <button (click)="connect()" [disabled]="checking || sending">
+          {{
+            problem
+              ? "Pendente"
+              : pending.size
+                ? "Salvando…"
+                : checking
+                  ? "Atualizando…"
+                  : "↻ Sincronizado"
+          }}</button
+        ><button (click)="logout()" [disabled]="pending.size > 0 || checking">
+          Sair
+        </button>
+      </div>
+      @if (!book) {
+        <section>
+          <small>CATÁLOGO • PT-BR</small>
+          <h1>Explore os mangás<span>.</span></h1>
+          <form (submit)="$event.preventDefault(); search(term.value)">
+            <input
+              type="search"
+              #term
+              [value]="q"
+              placeholder="Busque pelo título do mangá"
+              aria-label="Título"
+            /><button class="accent">Buscar</button>
+          </form>
+        </section>
+        @if (marks.length && !q) {
+          <h2>Continue lendo</h2>
+          <div class="rail">
+            @for (m of marks; track m.book.id) {
+              <button class="bookmark" (click)="open(m.book, m)">
+                <strong>{{ m.book.title }}</strong><small
+                  >{{ label(m.chapter) }} · Página {{ m.page + 1 }} →</small
+                >
+              </button>
+            }
+          </div>
+        }
+        <nav>
+          <button
+            [class.on]="!only && !q && sort === 'popular'"
+            (click)="term.value = ''; search('', 'popular')"
+          >
+            Populares
           </button>
-          <a
-            [href]="'https://mangadex.org/chapter/' + chapter.id"
-            target="_blank"
-            >MangaDex ↗</a
+          <button
+            [class.on]="!only && !q && sort === 'recent'"
+            (click)="term.value = ''; search('', 'recent')"
+          >
+            Atualizados</button
+          ><button [class.on]="only" (click)="only = true">
+            ♥ Favoritos · {{ favorites.length }}
+          </button>
+        </nav>
+        @if (q && !only) {
+          <h2>Resultados para “{{ q }}”</h2>
+        }
+        <div class="grid">
+          @for (b of only ? favorites : books; track $index) {
+            <div class="tile">
+              <button
+                class="heart"
+                [class.active]="starred(b)"
+                [attr.aria-pressed]="starred(b)"
+                [attr.aria-label]="'Favorito · ' + b.title"
+                (click)="star(b)"
+              >
+                {{ starred(b) ? "♥" : "♡" }}</button
+              ><button class="card" (click)="open(b)">
+                <div class="cover">
+                  の
+                  @if (b.cover) {
+                    <img
+                      #pic
+                      loading="lazy"
+                      [src]="b.cover"
+                      alt=""
+                      (error)="pic.hidden = true"
+                    />
+                  }
+                </div>
+                <strong>{{ b.title }}</strong><small
+                  >{{ b.year }} · {{ b.status }}</small
+                >
+              </button>
+            </div>
+          }
+        </div>
+        @if (only && !favorites.length) {
+          <p>Toque no coração de uma capa para guardar o mangá aqui.</p>
+        }
+        @if (!only && !busy && !error) {
+          @if (books.length < total) {
+            <footer>
+              <button (click)="search(q, sort, true)">Ver mais mangás ↓</button>
+            </footer>
+          } @else if (!books.length) {
+            <p>Nenhum título encontrado. Tente o nome original.</p>
+          }
+        }
+      } @else {
+        <nav>
+          <button (click)="back()">← Catálogo</button
+          ><button [class.on]="starred(book)" (click)="star(book)">
+            {{ starred(book) ? "♥ Favorito" : "♡ Favoritar" }}
+          </button>
+        </nav>
+        <article>
+          @if (book.cover) {
+            <img
+              #poster
+              [src]="book.cover"
+              alt=""
+              (error)="poster.hidden = true"
+            />
+          }
+          <div>
+            <small>{{ book.year }} • {{ book.status }}</small>
+            <h1>{{ book.title }}</h1>
+            <p>{{ book.description }}</p>
+            @if (!busy && !error && chapters.length) {
+              <button class="accent" (click)="read(resume || chapters[0])">
+                {{ resume ? "Continuar" : "Começar" }} ·
+                {{ label(resume || chapters[0]) }}
+                {{ !resume && chapters[0].external ? "↗" : "" }}
+              </button>
+            }
+          </div>
+        </article>
+        <nav>
+          <h2>Capítulos · PT-BR</h2>
+          <button (click)="reverse = !reverse">
+            {{ reverse ? "↓ Decrescente" : "↑ Crescente" }}
+          </button>
+        </nav>
+        <p>
+          A numeração segue o MangaDex e pode ter lacunas. ↗ indica leitura
+          externa.
+        </p>
+        @if (!busy && !error) {
+          @for (c of ordered; track c.id) {
+            <button class="row" [id]="c.id" (click)="read(c)">
+              <div>
+                <strong>{{ label(c) }} {{ c.num ? c.title : "" }}</strong
+                ><small
+                  >{{ c.vol ? "Vol. " + c.vol + " · " : ""
+                  }}{{ c.group }}</small
+                >
+              </div>
+              <span
+                >{{ mark?.chapter?.id === c.id ? "● " : ""
+                }}{{ c.external ? "↗" : "→" }}</span
+              >
+            </button>
+          } @empty {
+            <p>Sem capítulos disponíveis em PT-BR.</p>
+          }
+        }
+      }
+    </main>
+  } @else {
+    <div class="reader" #reader (scroll)="record(reader)">
+      @for (url of pages; track url; let i = $index) {
+        <figure [id]="'p' + i">
+          <img
+            #sheet
+            [src]="url"
+            [attr.loading]="i === page ? 'eager' : 'lazy'"
+            [alt]="'Página ' + (i + 1)"
+            (click)="hidden = !hidden"
+            (load)="sheet.classList.add('loaded')"
+            (error)="sheet.hidden = true; failed.hidden = false"
+          />
+          <div #failed hidden>
+            <p>Página {{ i + 1 }} indisponível</p>
+            <button (click)="page = i; save(); read(chapter)">
+              Recarregar capítulo
+            </button>
+            <a
+              [href]="'https://mangadex.org/chapter/' + chapter.id"
+              target="_blank"
+              >MangaDex ↗</a
+            >
+          </div>
+        </figure>
+      }
+      @if (pages.length) {
+        <footer>
+          <small>MangaDex · {{ chapter.group }}</small>
+          <h2>Fim do capítulo</h2>
+          @if (near(-1); as prev) {
+            <button (click)="read(prev)">
+              ← {{ label(prev) }} {{ prev.external ? "↗" : "" }}
+            </button>
+          }
+          @if (near(1); as next) {
+            <button class="accent" (click)="read(next)">
+              {{ label(next) }} {{ next.external ? "↗" : "→" }}
+            </button>
+          }
+          <button (click)="back()">Capítulos</button>
+        </footer>
+      }
+    </div>
+    @if (!hidden) {
+      <aside>
+        <button (click)="back()">← Voltar</button>
+        <div>
+          <strong
+            >{{ label(chapter) }}
+            {{
+              pages.length ? " · " + (page + 1) + " / " + pages.length : ""
+            }}</strong
+          ><small
+            >{{ pending.size ? "Salvando…" : "✓" }} · {{ chapter.group }} ·
+            MangaDex</small
           >
         </div>
-      </figure>
-    }
-    @if (pages.length) {
-      <footer>
-        <small>MangaDex · {{ chapter.group }}</small>
-        <h2>Fim do capítulo</h2>
-        @if (near(-1); as prev) {
-          <button (click)="read(prev)">
-            ← {{ label(prev) }} {{ prev.external ? "↗" : "" }}
-          </button>
-        }
-        @if (near(1); as next) {
-          <button class="accent" (click)="read(next)">
-            {{ label(next) }} {{ next.external ? "↗" : "→" }}
-          </button>
-        }
-        <button (click)="back()">Capítulos</button>
-      </footer>
-    }
-  </div>
-  @if (!hidden) {
-    <aside>
-      <button (click)="back()">← Voltar</button>
-      <div>
-        <strong
-          >{{ label(chapter) }}
-          {{
-            pages.length ? " · " + (page + 1) + " / " + pages.length : ""
-          }}</strong
-        ><small>{{ chapter.group }} · MangaDex</small>
+        <button (click)="full()">⛶ Tela cheia</button>
+      </aside>
+      <div class="hint">
+        {{ notice || "Toque na página para ocultar ou mostrar os controles" }}
       </div>
-      <button (click)="full()">⛶ Tela cheia</button>
-    </aside>
-    <div class="hint">
-      {{ notice || "Toque na página para ocultar ou mostrar os controles" }}
-    </div>
-  }
-}
-@if (busy || error) {
-  <footer role="status" [class.overlay]="chapter">
-    {{ busy ? "Carregando…" : error }}
-    @if (error) {
-      <button (click)="retry()">Tentar novamente</button>
     }
-  </footer>
+  }
+  @if (busy || error) {
+    <footer role="status" [class.overlay]="chapter">
+      {{ busy ? "Carregando…" : error }}
+      @if (error) {
+        <button (click)="retry()">Tentar novamente</button>
+      }
+    </footer>
+  }
 }

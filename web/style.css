@@ -269,3 +269,51 @@ aside button {
   inset: 35% 5% auto;
   padding: 26px;
 }
+.gate {
+  max-width: 630px;
+  margin: 8vh auto;
+}
+.gate form {
+  display: grid;
+}
+.gate input {
+  width: 100%;
+}
+.sync {
+  display: flex;
+  justify-content: space-between;
+}
+.sync button {
+  background: none;
+  color: #c2f27b;
+  font-size: 14px;
+}
+.tile {
+  position: relative;
+  min-width: 0;
+}
+.card {
+  width: 100%;
+}
+.heart {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  border-radius: 50%;
+  background: #15151cee;
+  font-size: 26px;
+  width: 46px;
+  padding: 0;
+}
+.heart.active {
+  color: #c2f27b;
+}
+.syncError {
+  position: fixed;
+  bottom: 20px;
+  left: 5%;
+  width: 90%;
+  background: #832c36;
+  z-index: 5;
+}

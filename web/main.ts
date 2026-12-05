@@ -43,7 +43,142 @@ class Reader {
   books: Book[] = [];
   chapters: Chapter[] = [];
   pages: string[] = [];
-  marks = saved();
+  marks: Mark[] = [];
+  favorites: Book[] = [];
+  only = false;
+  ready = false;
+  setup = false;
+  checking = false;
+  problem = "";
+  pending = new Map<string, any>();
+  sending = false;
+  timer?: ReturnType<typeof setTimeout>;
+  delta = 0;
+  migration = false;
+  async request(body?: object) {
+    const r = await fetch(
+      "/api/shelf",
+      body
+        ? {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            keepalive: JSON.stringify(body).length < 15000,
+            signal: AbortSignal.timeout(18000),
+          }
+        : { cache: "no-store", signal: AbortSignal.timeout(18000) },
+    );
+    if (!r.ok)
+      throw Error(
+        r.status === 401
+          ? "Confira a senha ou o código. Se a sessão expirou, entre novamente."
+          : "Falha na sincronização. Tente novamente.",
+      );
+    return r.json();
+  }
+  apply(data: any) {
+    this.delta = data.now - Date.now();
+    this.marks = data.items
+      .filter((x: any) => x.chapter)
+      .sort((a: any, b: any) => b.time - a.time);
+    this.favorites = data.items
+      .filter((x: any) => x.favorite)
+      .sort((a: any, b: any) => b.starTime - a.starTime)
+      .map((x: any) => x.book);
+  }
+  async connect(password?: string, code?: string) {
+    if (this.checking || this.sending) return;
+    if (this.ready && this.pending.size) {
+      this.flush();
+      return;
+    }
+    this.checking = true;
+    this.problem = "";
+    try {
+      const data = await this.request(
+        password ? { password, code } : undefined,
+      );
+      this.setup = !!data.setup;
+      if (!data.items) {
+        this.ready = false;
+        return;
+      }
+      if (!this.pending.size) this.apply(data);
+      if (!this.ready) {
+        this.ready = true;
+        const old = saved();
+        if (old.length) {
+          this.migration = true;
+          old.forEach((m, i) => {
+            if (!this.pending.has(m.book.id))
+              this.pending.set(m.book.id, { ...m, at: old.length - i });
+          });
+        }
+        this.search("");
+      }
+    } catch (e) {
+      this.problem = (e as Error).message;
+    } finally {
+      this.checking = false;
+      if (this.pending.size && this.ready) this.flush();
+      this.cd.markForCheck();
+    }
+  }
+  async logout() {
+    if (!confirm("Sair da estante neste aparelho?")) return;
+    try {
+      await this.request({ logout: true });
+      location.reload();
+    } catch {
+      this.problem = "Não foi possível sair.";
+      this.cd.markForCheck();
+    }
+  }
+  starred(b: Book) {
+    return this.favorites.some((x) => x.id === b.id);
+  }
+  star(b: Book) {
+    const favorite = !this.starred(b);
+    this.favorites = favorite
+      ? [b, ...this.favorites]
+      : this.favorites.filter((x) => x.id !== b.id);
+    this.pending.set("star" + b.id, {
+      book: b,
+      favorite,
+      at: Date.now() + this.delta,
+    });
+    this.flush();
+  }
+  async flush() {
+    if (!this.ready || this.sending || this.checking || !this.pending.size)
+      return;
+    this.sending = true;
+    this.problem = "";
+    const batch = [...this.pending].slice(0, 50);
+    try {
+      const data = await this.request({ updates: batch.map((x) => x[1]) });
+      batch.forEach(([k, v]) => {
+        if (this.pending.get(k) === v) this.pending.delete(k);
+      });
+      if (!this.pending.size) {
+        this.apply(data);
+        if (this.migration) {
+          try {
+            localStorage.removeItem("marks");
+          } catch {}
+          this.migration = false;
+        }
+      }
+    } catch (e) {
+      this.problem = (e as Error).message;
+      if (this.problem.startsWith("Confira")) this.ready = false;
+    } finally {
+      this.sending = false;
+      if (!this.problem && this.pending.size) this.flush();
+      this.cd.markForCheck();
+    }
+  }
+
   book?: Book;
   chapter?: Chapter;
   q = "";
@@ -59,7 +194,16 @@ class Reader {
   ticket = 0;
   catalogY = 0;
   constructor() {
-    this.search("");
+    this.connect();
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) this.flush();
+      else if (this.ready) this.connect();
+    });
+    window.ononline = () => this.connect();
+    window.onpagehide = () => this.flush();
+    window.onbeforeunload = (e) => {
+      if (this.pending.size) e.preventDefault();
+    };
     window.onpopstate = () => this.leave();
   }
   async run<T>(params: Record<string, string>, done: (data: T) => void) {
@@ -88,6 +232,7 @@ class Reader {
     }
   }
   search(q: string, sort = this.sort, more = false) {
+    this.only = false;
     this.sort = sort;
     this.q = q.trim();
     if (!more) {
@@ -191,17 +336,22 @@ class Reader {
     this.marks = [
       { book: this.book!, chapter: this.chapter!, page: this.page },
       ...this.marks.filter((m) => m.book.id !== this.book!.id),
-    ].slice(0, 30);
-    try {
-      localStorage.setItem("marks", JSON.stringify(this.marks));
-    } catch {
-      this.notice = "Progresso salvo só nesta sessão.";
-    }
+    ];
+    this.pending.set(this.book!.id, {
+      ...this.marks[0],
+      at: Date.now() + this.delta,
+    });
+    if (!this.timer)
+      this.timer = setTimeout(() => {
+        this.timer = undefined;
+        this.flush();
+      }, 1600);
   }
   back() {
     history.back();
   }
   leave() {
+    this.flush();
     ++this.ticket;
     this.busy = false;
     this.error = "";
