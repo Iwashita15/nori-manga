@@ -1,32 +1,31 @@
-const {
-  createHash,
-  createHmac,
-  randomBytes,
-  timingSafeEqual,
-  scryptSync,
-} = require("node:crypto");
-const activation =
-  "18ee57beed1736abd923ba17615b5f3b0fdbb29c888311786418600f777bfb13";
 const file = "shelf.json";
-const digest = (s) => createHash("sha256").update(s).digest("hex");
-const equal = (a, b) =>
-  timingSafeEqual(Buffer.from(digest(a)), Buffer.from(digest(b)));
-const password = (s, salt) => scryptSync(s, salt, 64).toString("hex");
-const sign = (expiry, key) =>
-  createHmac("sha256", key).update(expiry).digest("hex");
-const cookie = (res, value, age) =>
-  res.setHeader(
-    "Set-Cookie",
-    "__Host-nori=" +
-      value +
-      "; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=" +
-      age,
-  );
 const id = /^[0-9a-f-]{36}$/;
 function merge(state, updates) {
   if (!Array.isArray(updates) || updates.length > 100) throw Error();
   for (const u of updates) {
-    const b = u.book;
+    const fields = (object, names) =>
+      Object.fromEntries(
+        names.map((k) => {
+          const v = object[k];
+          if (
+            v != null &&
+            typeof v !== "string" &&
+            typeof v !== "number" &&
+            typeof v !== "boolean"
+          )
+            throw Error();
+          if (typeof v === "string" && v.length > 2000) throw Error();
+          return [k, v];
+        }),
+      );
+    const b = fields(u.book, [
+      "id",
+      "title",
+      "year",
+      "status",
+      "description",
+      "cover",
+    ]);
     if (
       !id.test(b.id) ||
       typeof b.title !== "string" ||
@@ -46,7 +45,18 @@ function merge(state, updates) {
       if (!id.test(u.chapter?.id) || !Number.isInteger(u.page) || u.page < 0)
         throw Error();
       if ((row.time ?? -1) < u.at)
-        Object.assign(row, { chapter: u.chapter, page: u.page, time: u.at });
+        Object.assign(row, {
+          chapter: fields(u.chapter, [
+            "id",
+            "title",
+            "num",
+            "group",
+            "external",
+            "vol",
+          ]),
+          page: u.page,
+          time: u.at,
+        });
     }
   }
 }
@@ -57,51 +67,31 @@ async function handle(req, res, blob) {
   if (post && !req.headers["content-type"]?.startsWith("application/json"))
     return res.status(415).end();
   const data = post ? req.body : {};
-  if (data.logout) {
-    cookie(res, "", 0);
-    return res.json({});
-  }
+  if (
+    post &&
+    (!Array.isArray(data?.updates) ||
+      !data.updates.length ||
+      JSON.stringify(data).length > 250000)
+  )
+    return res.status(400).end();
+  if (req.cookies?.["__Host-nori"])
+    res.setHeader(
+      "Set-Cookie",
+      "__Host-nori=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",
+    );
   for (let attempt = 0; attempt < 4; attempt++) {
     const result = await blob.get(file, { access: "private", useCache: false });
     const state = result
       ? await new Response(result.stream).json()
       : { items: {} };
-    const login =
-      typeof data.password === "string" && data.password.length <= 200;
-    let initialize = false;
-    if (!state.auth) {
-      if (!post) return res.json({ setup: true });
-      if (
-        !login ||
-        data.password.length < 12 ||
-        !equal(digest(String(data.code)), activation)
-      )
-        return res.status(401).end();
-      const salt = randomBytes(16).toString("hex");
-      state.auth = {
-        salt,
-        hash: password(data.password, salt),
-        key: randomBytes(32).toString("hex"),
-      };
-      initialize = true;
-    } else if (login) {
-      if (!equal(password(data.password, state.auth.salt), state.auth.hash))
-        return res.status(401).end();
-    } else {
-      const [expiry, sig] = (req.cookies?.["__Host-nori"] || "").split(".");
-      if (
-        !(Number(expiry) > Date.now()) ||
-        !equal(sig || "", sign(expiry, state.auth.key))
-      )
-        return post ? res.status(401).end() : res.json({ locked: true });
-    }
-    if (initialize || data.updates) {
-      if (data.updates)
-        try {
-          merge(state, data.updates);
-        } catch {
-          return res.status(400).end();
-        }
+    if (post) {
+      try {
+        merge(state, data.updates);
+      } catch {
+        return res.status(400).end();
+      }
+      if (Buffer.byteLength(JSON.stringify(state)) > 3000000)
+        return res.status(413).end();
       if (result && !result.blob.etag) throw Error("Missing version");
       try {
         await blob.put(file, JSON.stringify(state), {
@@ -115,11 +105,6 @@ async function handle(req, res, blob) {
         if (attempt === 3) throw e;
         continue;
       }
-    }
-    if (login) {
-      const age = 60 * 60 * 24 * 90,
-        expiry = String(Date.now() + age * 1000);
-      cookie(res, expiry + "." + sign(expiry, state.auth.key), age);
     }
     return res.json({ items: Object.values(state.items), now: Date.now() });
   }
